@@ -1,24 +1,19 @@
+import asyncio
 import os
 
 import discord
+import uvicorn
 from discord.ext import commands
 
 from dotenv import load_dotenv
 
-# Load environment variables from the appropriate file
-# Priority: .env.development > .env
-if os.path.exists('.env.development'):
-    load_dotenv('.env.development')
-elif os.path.exists('.env'):
-    load_dotenv('.env')
-
-# Determine the environment
-environment = os.getenv('ENVIRONMENT', 'production')
-print(f"Running in {environment} environment.")
+load_dotenv()
 
 # Load configuration from environment variables
 BOT_TOKEN = os.getenv('DISCORD_TOKEN')
 PREFIXES = os.getenv('DISCORD_PREFIX', '!').split(',') if ',' in os.getenv('DISCORD_PREFIX', '!') else [os.getenv('DISCORD_PREFIX', '!')]
+PANEL_PORT = int(os.getenv('PANEL_PORT', '6769'))
+PANEL_HOST = os.getenv('PANEL_HOST', '127.0.0.1')
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -39,9 +34,19 @@ async def on_ready():
     print("Ready!")
 
 
-def main():
-    bot.run(BOT_TOKEN)
+async def main():
+    config = uvicorn.Config(
+        "panel.app:app",
+        host=PANEL_HOST,
+        port=PANEL_PORT,
+        log_level="info",
+    )
+    server = uvicorn.Server(config)
+    await asyncio.gather(
+        bot.start(BOT_TOKEN),
+        server.serve(),
+    )
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

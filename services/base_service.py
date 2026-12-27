@@ -33,6 +33,11 @@ class BaseService(ABC):
         pass
 
     @staticmethod
+    def get_thumbnail_url(url: str) -> str | None:
+        """Return a locally constructed thumbnail URL, if supported."""
+        return None
+
+    @staticmethod
     @abstractmethod
     async def is_playlist(url: str) -> bool:
         """Check if the given URL is a playlist.

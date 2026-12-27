@@ -1,0 +1,9 @@
+services:
+  beczka:
+    build: .
+    env_file: .env
+    environment:
+      - PANEL_HOST=0.0.0.0
+    ports:
+      - "6769:6769"
+    restart: unless-stopped

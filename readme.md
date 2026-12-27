@@ -4,11 +4,41 @@
 
 Nothing less, nothing more. Simple as. 
 
+## Table of Contents
+
+- [Features](#features)
+- [How does it work?](#how-does-it-work)
+- [Available Commands](#available-commands)
+- [Quick Start](#quick-start)
+  - [Requirements](#requirements)
+  - [Installation](#installation)
+  - [Docker](#docker)
+- [Usage](#usage)
+  - [Basic Commands](#basic-commands)
+  - [Playlists](#playlists)
+- [Admin Panel](#admin-panel)
+- [Configuration](#configuration)
+  - [Environment Variables](#environment-variables)
+  - [Multiple Prefixes](#multiple-prefixes)
+  - [How to Update?](#how-to-update)
+  - [Supported Versions](#supported-versions)
+- [Supported Platforms](#supported-platforms)
+- [Troubleshooting](#troubleshooting)
+  - [Bot doesn't respond to commands](#bot-doesnt-respond-to-commands)
+  - [Bot doesn't join voice channel](#bot-doesnt-join-voice-channel)
+  - [Music doesn't play](#music-doesnt-play)
+  - [Installation dependency errors](#installation-dependency-errors)
+- [License](#license)
+- [Support](#support)
+- [AI Usage](#ai-usage)
+
 ## Features
 
 - **100% self-hosted** - Nothing ever leaves your device
 - **Your own API key** - you have full control over what happens.
 - **Play any music available on YouTube** - no matter the length.
+- **Browser-based admin panel** - control playback and queue from your browser.
+- **Docker support** - one-command deployment with docker-compose.
 
 ## How does it work?
 
@@ -40,6 +70,8 @@ Only a single file ever gets stored on your machine - download only happens when
 - [FFmpeg](https://ffmpeg.org/)
 - Discord bot token (from [Discord Developer Portal](https://discord.com/developers/applications))
 
+Or just [Docker](https://www.docker.com/) with Docker Compose - no local Python or FFmpeg needed.
+
 ### Installation
 
 1. **Download the latest version** from [Releases](https://github.com/Meekr0/beczka/releases) and unzip it into a folder of your choice. 
@@ -64,7 +96,8 @@ Only a single file ever gets stored on your machine - download only happens when
   ```
 
 3. **Configure the bot:**
-   - Open .env with a text editor of your choice
+   - Copy the template: `cp .env.example .env`
+   - Open `.env` with a text editor of your choice
    - Edit the following two variables:
    - `DISCORD_TOKEN`: Your bot token, generated from [Discord Developer Portal](https://discord.com/developers/applications)
    - `DISCORD_PREFIX`: Command prefix (default is `!`, i.e. `!play`)
@@ -78,6 +111,18 @@ Only a single file ever gets stored on your machine - download only happens when
    - In Discord Developer Portal, go to "OAuth2" > "URL Generator"
    - Select permissions: `Send Messages`, `Connect`, `Speak`
    - Generate the URL and use it to add the bot to your server
+
+### Docker
+
+Alternatively, run Beczka with Docker - no local Python or FFmpeg required:
+
+1. **Download the latest version** from [Releases](https://github.com/Meekr0/beczka/releases) and unzip it.
+2. **Configure the bot:** copy `.env.example` to `.env` and set `DISCORD_TOKEN` (and optionally `DISCORD_PREFIX`).
+3. **Start the bot:**
+   ```bash
+   docker compose up -d
+   ```
+   The admin panel is exposed on port `6769`.
 
 ## Usage
 
@@ -109,6 +154,17 @@ Bot automatically detects YouTube playlists. When using `!play` with a playlist 
 - Bot will inform you about the number of tracks added
 - Playback will start from the first track
 
+## Admin Panel
+
+Beczka ships with a browser-based admin panel, served alongside the Discord bot. Open `http://localhost:6769` (or the host's address) to:
+
+- **See the live queue** - currently playing track and upcoming tracks
+- **Manage tracks** - add tracks, skip the current one, remove tracks from the queue
+- **Control playback** - join or leave the voice channel remotely
+- **Monitor status** - bot connection and playback state
+
+The panel port and bind address are configured via `PANEL_PORT` and `PANEL_HOST`.
+
 ## Configuration
 
 ### Environment Variables
@@ -117,6 +173,8 @@ Bot automatically detects YouTube playlists. When using `!play` with a playlist 
 |----------|-------------|---------------|
 | `DISCORD_TOKEN` | Discord bot token (required) | - |
 | `DISCORD_PREFIX` | Bot command prefix | `!` |
+| `PANEL_PORT` | Admin panel port | `6769` |
+| `PANEL_HOST` | Admin panel bind address | `0.0.0.0` (Docker) |
 
 ### Multiple Prefixes
 
