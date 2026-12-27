@@ -1,6 +1,7 @@
 """Admin panel for Beczka — FastAPI app served alongside the Discord bot."""
 
 import asyncio
+import random
 import time
 from pathlib import Path
 
@@ -174,6 +175,34 @@ async def remove_from_queue(index: int, url: str = ""):
         raise HTTPException(status_code=409, detail="Queue changed, refresh")
     removed = state.queue.pop(index)
     return {"removed": removed}
+
+@app.put("/api/queue/move")
+async def move_in_queue(payload: dict):
+    from_index = payload.get("from_index")
+    to_index = payload.get("to_index")
+    url = payload.get("url", "")
+
+    if from_index is None or to_index is None:
+        raise HTTPException(status_code=400, detail="from_index and to_index are required")
+    if not isinstance(from_index, int) or not isinstance(to_index, int):
+        raise HTTPException(status_code=400, detail="Indices must be integers")
+    if from_index < 0 or from_index >= len(state.queue):
+        raise HTTPException(status_code=404, detail="Invalid from_index")
+    if to_index < 0 or to_index >= len(state.queue):
+        raise HTTPException(status_code=404, detail="Invalid to_index")
+    if from_index == to_index:
+        return {"ok": True}
+    if url and state.queue[from_index] != url:
+        raise HTTPException(status_code=409, detail="Queue changed, refresh")
+
+    item = state.queue.pop(from_index)
+    state.queue.insert(to_index, item)
+    return {"ok": True}
+
+@app.post("/api/queue/shuffle")
+async def shuffle_queue():
+    random.shuffle(state.queue)
+    return {"ok": True}
 
 
 async def _noop():

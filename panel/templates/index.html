@@ -220,9 +220,31 @@
             border-radius: 6px;
             padding: 0.5rem 0.75rem;
             flex-shrink: 0;
+            cursor: grab;
+        }
+        .queue-item:active { cursor: grabbing; }
+        .queue-item.dragging {
+            opacity: 0.4;
+            border-color: var(--purple);
+        }
+        .queue-item.drag-over {
+            border-color: var(--cyan);
+            border-style: dashed;
         }
         .queue-num { color: var(--muted); font-size: 0.8rem; min-width: 1.5rem; text-align: right; flex-shrink: 0; }
         .queue-title { flex: 1; min-width: 0; font-size: 0.85rem; }
+        .queue-header-right { display: flex; align-items: center; gap: 0.5rem; }
+        #shuffle-button {
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 0.15rem 0.3rem;
+            line-height: 0;
+        }
+        #shuffle-button svg { display: block; }
+        #shuffle-button:hover { color: var(--cyan); }
+        #shuffle-button:disabled { color: var(--border); cursor: not-allowed; }
 
         /* Toasts */
         #toast-container {
@@ -315,7 +337,7 @@
         </section>
 
         <section class="panel" id="queue-panel">
-            <h2>Queue <span class="count" id="queue-count"></span></h2>
+            <h2>Queue <span class="queue-header-right"><span class="count" id="queue-count"></span><button id="shuffle-button" title="Shuffle queue" aria-label="Shuffle queue"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg></button></span></h2>
             <div id="queue"></div>
         </section>
     </div>
@@ -353,6 +375,12 @@
                 return null;
             }
         }
+
+        let isDragging = false;
+
+        document.addEventListener('mouseup', () => {
+            setTimeout(() => { isDragging = false; }, 50);
+        });
 
         async function refresh() {
             try {
@@ -406,11 +434,17 @@
                 const count = data.queue.length;
                 document.getElementById('queue-count').textContent =
                     count === 0 ? 'empty' : count + (count === 1 ? ' track' : ' tracks');
+                document.getElementById('shuffle-button').disabled = count === 0;
+                if (isDragging) {
+                    document.getElementById('status').textContent =
+                        'Updated ' + new Date().toLocaleTimeString('en-US');
+                    return;
+                }
                 if (count === 0) {
                     queueElement.innerHTML = '<span class="empty">Queue is empty</span>';
                 } else {
                     queueElement.innerHTML = data.queue.map((item, i) =>
-                        '<div class="queue-item">' +
+                        '<div class="queue-item" draggable="true" data-idx="' + i + '" data-url="' + escapeHtml(item.url) + '">' +
                         '<span class="queue-num">' + (i + 1) + '.</span>' +
                         '<div class="queue-title">' + escapeHtml(item.title) +
                         '<div class="url">' + escapeHtml(item.url) + '</div></div>' +
@@ -419,9 +453,66 @@
                     ).join('');
 
                     queueElement.querySelectorAll('.icon-button').forEach(button => {
-                        button.addEventListener('click', async () => {
+                        button.addEventListener('click', async (e) => {
+                            e.stopPropagation();
                             const res = await apiFetch('/api/queue/' + button.dataset.idx + '?url=' + encodeURIComponent(button.dataset.url), { method: 'DELETE' });
                             if (res) showSuccess('Removed');
+                            refresh();
+                        });
+                    });
+
+                    let dragSrcIdx = null;
+
+                    queueElement.querySelectorAll('.queue-item').forEach(item => {
+                        item.addEventListener('mousedown', (e) => {
+                            if (e.target.closest('.icon-button')) return;
+                            isDragging = true;
+                        });
+
+                        item.addEventListener('dragstart', (e) => {
+                            isDragging = true;
+                            dragSrcIdx = parseInt(item.dataset.idx, 10);
+                            item.classList.add('dragging');
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', item.dataset.idx);
+                        });
+
+                        item.addEventListener('dragend', () => {
+                            isDragging = false;
+                            dragSrcIdx = null;
+                            item.classList.remove('dragging');
+                            queueElement.querySelectorAll('.queue-item').forEach(i => i.classList.remove('drag-over'));
+                        });
+
+                        item.addEventListener('dragover', (e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (item.dataset.idx !== String(dragSrcIdx)) {
+                                item.classList.add('drag-over');
+                            }
+                        });
+
+                        item.addEventListener('dragleave', () => {
+                            item.classList.remove('drag-over');
+                        });
+
+                        item.addEventListener('drop', async (e) => {
+                            e.preventDefault();
+                            item.classList.remove('drag-over');
+                            const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                            const toIdx = parseInt(item.dataset.idx, 10);
+                            if (fromIdx === toIdx || isNaN(fromIdx) || isNaN(toIdx)) return;
+
+                            const res = await apiFetch('/api/queue/move', {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    from_index: fromIdx,
+                                    to_index: toIdx,
+                                    url: queueElement.querySelectorAll('.queue-item')[fromIdx]?.dataset.url || ''
+                                })
+                            });
+                            if (res) showSuccess('Moved');
                             refresh();
                         });
                     });
@@ -441,6 +532,12 @@
         document.getElementById('leave-button').addEventListener('click', async () => {
             const res = await apiFetch('/api/leave', { method: 'POST' });
             if (res) showSuccess('Bot left the voice channel');
+            refresh();
+        });
+
+        document.getElementById('shuffle-button').addEventListener('click', async () => {
+            const res = await apiFetch('/api/queue/shuffle', { method: 'POST' });
+            if (res) showSuccess('Queue shuffled');
             refresh();
         });
 
