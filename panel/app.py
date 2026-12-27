@@ -1,6 +1,7 @@
 """Admin panel for Beczka — FastAPI app served alongside the Discord bot."""
 
 import asyncio
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -13,14 +14,18 @@ app = FastAPI(title="Beczka Admin Panel", docs_url=None, redoc_url=None)
 
 INDEX_HTML_PATH = Path(__file__).parent / "templates" / "index.html"
 
-# Caps concurrent title fetches so a panel refresh can't burst-request YouTube
-_TITLE_FETCH_LIMIT = 4
-_title_semaphore = asyncio.Semaphore(_TITLE_FETCH_LIMIT)
+# Titles are fetched in the background: the panel responds immediately
+# with the cached title or the URL, and missing titles fill in via cache.
+# A failed URL is retried at most once per _TITLE_RETRY_COOLDOWN seconds.
+_TITLE_RETRY_COOLDOWN = 60.0
+_pending_title_fetches: set[str] = set()
+_title_retry_after: dict[str, float] = {}
+_background_tasks: set[asyncio.Task] = set()
 
 
 async def _resolve_title(url: str) -> dict | None:
     """Resolve a single URL to {url, title, thumbnail}. Returns None for playlists.
-    Uses state.title_cache to avoid re-fetching."""
+    Responds from cache; missing titles are fetched in the background."""
     detected = detect_service(url)
     service = get_service_instance(detected) if detected else None
     thumbnail = service.get_thumbnail_url(url) if service else None
@@ -34,11 +39,31 @@ async def _resolve_title(url: str) -> dict | None:
     if await service.is_playlist(url):
         return None
 
-    async with _title_semaphore:
+    _schedule_title_fetch(service, url)
+    return {"url": url, "title": url, "thumbnail": thumbnail}
+
+
+def _schedule_title_fetch(service, url: str) -> None:
+    """Start a background title fetch unless one is running or cooling down."""
+    if url in _pending_title_fetches or time.monotonic() < _title_retry_after.get(url, 0):
+        return
+    _pending_title_fetches.add(url)
+    task = asyncio.create_task(_fetch_and_cache_title(service, url))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+async def _fetch_and_cache_title(service, url: str) -> None:
+    """Fetch the title and cache it on success. Failures cool down before retry."""
+    try:
         title = await service.get_title(url)
-    if title is not None:
-        state.title_cache[url] = title
-    return {"url": url, "title": title or url, "thumbnail": thumbnail}
+        if title is not None:
+            state.title_cache[url] = title
+            _title_retry_after.pop(url, None)
+        else:
+            _title_retry_after[url] = time.monotonic() + _TITLE_RETRY_COOLDOWN
+    finally:
+        _pending_title_fetches.discard(url)
 
 
 @app.get("/")
@@ -123,9 +148,7 @@ async def add_to_queue(payload: dict):
         added = len(valid_urls)
     else:
         state.queue.append(url)
-        title = await service.get_title(url)
-        if title is not None:
-            state.title_cache[url] = title
+        _schedule_title_fetch(service, url)
         added = 1
 
     # If bot is on a voice channel but not playing, start playback
