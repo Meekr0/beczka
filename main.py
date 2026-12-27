@@ -21,7 +21,7 @@ print(f"Running in {environment} environment.")
 # Load configuration from environment variables
 BOT_TOKEN = os.getenv('DISCORD_TOKEN')
 PREFIXES = os.getenv('DISCORD_PREFIX', '!').split(',') if ',' in os.getenv('DISCORD_PREFIX', '!') else [os.getenv('DISCORD_PREFIX', '!')]
-PANEL_PORT = int(os.getenv('PANEL_PORT', '8420'))
+PANEL_PORT = int(os.getenv('PANEL_PORT', '6769'))
 
 intents = discord.Intents.default()
 intents.message_content = True

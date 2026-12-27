@@ -147,6 +147,15 @@ class MusicCog(commands.Cog):
         else:
             await ctx.send("Nothing to skip")
 
+    @commands.command()
+    async def remove(self, ctx, index: int):
+        if index < 1 or index > len(state.queue):
+            await ctx.send(f"Invalid index. Queue has {len(state.queue)} tracks.")
+            return
+        url = state.queue.pop(index - 1)
+        title = state.title_cache.get(url, url)
+        await ctx.send(f"Removed: {title}")
+
     async def generateQueue(self, limit=None):
         msg = ""
         for i, url in enumerate(state.queue[:limit] if limit else state.queue):
