@@ -2,36 +2,34 @@ import asyncio
 import discord
 import random
 from discord.ext import commands
-from services.service_detector import detect_service, get_supported_services_list, get_service_instance
 
-queue = []
-current_url = None
-current_service = None
+import state
+from services.service_detector import detect_service, get_supported_services_list, get_service_instance
 
 AUDIO_FILE_PATH = './data/audio/audio.webm'
 
 
 async def playNext(ctx, vc):
-    global current_url
-    if queue:
-        current_url = queue.pop(0)
-        service = get_service_instance(detect_service(current_url))
-        
-        title = await service.get_title(current_url)
-        isAudioDownloaded = await service.download_audio(current_url, AUDIO_FILE_PATH)
+    if state.queue:
+        state.current_url = state.queue.pop(0)
+        service = get_service_instance(detect_service(state.current_url))
+
+        title = await service.get_title(state.current_url)
+        state.title_cache[state.current_url] = title
+        isAudioDownloaded = await service.download_audio(state.current_url, AUDIO_FILE_PATH)
         if isAudioDownloaded:
             await ctx.send(f'Now playing: {title}')
             vc.play(discord.FFmpegPCMAudio(AUDIO_FILE_PATH), after=lambda e: asyncio.run_coroutine_threadsafe(playNext(ctx, vc), vc.loop))
         else:
             await ctx.send("Couldn't download the file")
-            if queue:
+            if state.queue:
                 await playNext(ctx, vc)
             else:
-                current_url = None
+                state.current_url = None
                 await ctx.send("Queue is empty, leaving the channel...")
                 await vc.disconnect()
     else:
-        current_url = None
+        state.current_url = None
         await ctx.send("Queue is empty, leaving the channel...")
         await vc.disconnect()
 
@@ -49,7 +47,7 @@ class MusicCog(commands.Cog):
 
         # Detect service from URL
         detected_service = detect_service(url)
-        
+
         if detected_service is None:
             await ctx.send(f"Unsupported URL. Supported services: {get_supported_services_list()}")
             return
@@ -71,26 +69,26 @@ class MusicCog(commands.Cog):
 
         # Check if URL is a playlist
         is_playlist = await service.is_playlist(url)
-        
+
         if is_playlist:
             # Get all video URLs from the playlist
             playlist_urls = await service.get_playlist_urls(url)
             playlist_title = await service.get_playlist_title(url)
-            
+
             if not playlist_urls:
                 await ctx.send("Couldn't fetch playlist videos.")
                 return
-            
+
             # Filter out unsupported URLs from playlist
             valid_urls = [u for u in playlist_urls if detect_service(u) is not None]
-            
+
             if not valid_urls:
                 await ctx.send("No supported URLs found in playlist.")
                 return
-            
+
             # Add only valid URLs to queue
-            queue.extend(valid_urls)
-            
+            state.queue.extend(valid_urls)
+
             if vc.is_playing():
                 await ctx.send(f'Playlist "{playlist_title}" added to queue ({len(playlist_urls)} tracks)')
             else:
@@ -98,9 +96,10 @@ class MusicCog(commands.Cog):
                 await playNext(ctx, vc)
         else:
             # Single video
-            queue.append(url)
+            state.queue.append(url)
             title = await service.get_title(url)
-            
+            state.title_cache[url] = title
+
             if vc.is_playing():
                 await ctx.send(f'{title} added to queue')
             else:
@@ -117,7 +116,7 @@ class MusicCog(commands.Cog):
 
     @commands.command()
     async def queue(self, ctx):
-        if queue:
+        if state.queue:
             msg = await self.generateQueue(limit=5)
             await ctx.send(msg)
         else:
@@ -125,14 +124,13 @@ class MusicCog(commands.Cog):
 
     @commands.command()
     async def clear(self, ctx):
-        queue.clear()
+        state.queue.clear()
         await ctx.send("Clearing queue...")
 
     @commands.command()
     async def shuffle(self, ctx):
-        global queue
-        if queue:
-            random.shuffle(queue)
+        if state.queue:
+            random.shuffle(state.queue)
             msg = "Queue shuffled.\n"
             msg += await self.generateQueue(limit=5)
             await ctx.send(msg)
@@ -151,17 +149,21 @@ class MusicCog(commands.Cog):
 
     async def generateQueue(self, limit=None):
         msg = ""
-        for i, url in enumerate(queue[:limit] if limit else queue):
+        for i, url in enumerate(state.queue[:limit] if limit else state.queue):
             # Skip playlist URLs in queue (they should have been expanded already)
             service = get_service_instance(detect_service(url))
             if await service.is_playlist(url):
                 continue
-            title = await service.get_title(url)
+            if url in state.title_cache:
+                title = state.title_cache[url]
+            else:
+                title = await service.get_title(url)
+                state.title_cache[url] = title
             msg += f"{i + 1}. {title}\n"
-        if limit and len(queue) > limit:
-            msg += f"...and {len(queue) - limit} more tracks in queue."
+        if limit and len(state.queue) > limit:
+            msg += f"...and {len(state.queue) - limit} more tracks in queue."
         return msg
-    
+
 
 async def setup(bot):
     await bot.add_cog(MusicCog(bot))
