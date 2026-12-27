@@ -15,22 +15,24 @@ INDEX_HTML_PATH = Path(__file__).parent / "templates" / "index.html"
 
 
 async def _resolve_title(url: str) -> dict | None:
-    """Resolve a single URL to {url, title}. Returns None for playlists.
+    """Resolve a single URL to {url, title, thumbnail}. Returns None for playlists.
     Uses state.title_cache to avoid re-fetching."""
-    if url in state.title_cache:
-        return {"url": url, "title": state.title_cache[url]}
-
     detected = detect_service(url)
-    if detected is None:
-        return {"url": url, "title": url}
+    service = get_service_instance(detected) if detected else None
+    thumbnail = service.get_thumbnail_url(url) if service else None
 
-    service = get_service_instance(detected)
+    if url in state.title_cache:
+        return {"url": url, "title": state.title_cache[url], "thumbnail": thumbnail}
+
+    if service is None:
+        return {"url": url, "title": url, "thumbnail": None}
+
     if await service.is_playlist(url):
         return None
 
     title = await service.get_title(url)
     state.title_cache[url] = title
-    return {"url": url, "title": title}
+    return {"url": url, "title": title, "thumbnail": thumbnail}
 
 
 @app.get("/")

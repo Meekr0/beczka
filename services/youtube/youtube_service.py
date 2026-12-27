@@ -1,6 +1,8 @@
 import asyncio
 import os
+import re
 from typing import List
+from urllib.parse import parse_qs, urlparse
 
 from pytubefix import YouTube, Playlist
 
@@ -19,6 +21,28 @@ def _download_audio_sync(url: str, output_path: str) -> bool:
 def _get_title_sync(url: str) -> str:
     yt = YouTube(url)
     return yt.title
+
+
+def _get_thumbnail_url(url: str) -> str | None:
+    """Build a YouTube thumbnail URL locally, without a network request."""
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    is_youtube = host == "youtube.com" or host.endswith(".youtube.com")
+    is_nocookie = host == "youtube-nocookie.com" or host.endswith(".youtube-nocookie.com")
+    if host != "youtu.be" and not is_youtube and not is_nocookie:
+        return None
+
+    parts = parsed.path.strip("/").split("/")
+    if host == "youtu.be":
+        video_id = parts[0]
+    elif len(parts) > 1 and parts[0] in {"embed", "shorts", "live"}:
+        video_id = parts[1]
+    else:
+        video_id = parse_qs(parsed.query).get("v", [None])[0]
+
+    if not video_id or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        return None
+    return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
 
 
 def _get_playlist_urls_sync(url: str) -> List[str]:
@@ -55,6 +79,11 @@ class YouTubeService(BaseService):
         except Exception as e:
             print(f'Error: {str(e)}')
             return "Something went wrong"
+
+    @staticmethod
+    def get_thumbnail_url(url: str) -> str | None:
+        """Get the thumbnail URL without contacting YouTube."""
+        return _get_thumbnail_url(url)
 
     @staticmethod
     async def is_playlist(url: str) -> bool:

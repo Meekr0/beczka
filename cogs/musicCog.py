@@ -10,6 +10,9 @@ AUDIO_FILE_PATH = './data/audio/audio.webm'
 
 
 async def playNext(ctx, vc):
+    if state.voice_client is not vc or not vc.is_connected():
+        return
+
     if state.queue:
         state.current_url = state.queue.pop(0)
         service = get_service_instance(detect_service(state.current_url))
@@ -17,8 +20,13 @@ async def playNext(ctx, vc):
         title = await service.get_title(state.current_url)
         state.title_cache[state.current_url] = title
         isAudioDownloaded = await service.download_audio(state.current_url, AUDIO_FILE_PATH)
+        if state.voice_client is not vc or not vc.is_connected():
+            return
+
         if isAudioDownloaded:
             await ctx.send(f'Now playing: {title}')
+            if state.voice_client is not vc or not vc.is_connected():
+                return
             state.voice_client = vc
             vc.play(discord.FFmpegPCMAudio(AUDIO_FILE_PATH), after=lambda e: asyncio.run_coroutine_threadsafe(playNext(ctx, vc), vc.loop))
         else:
@@ -26,13 +34,11 @@ async def playNext(ctx, vc):
             if state.queue:
                 await playNext(ctx, vc)
             else:
-                state.current_url = None
-                state.voice_client = None
+                state.reset_playback()
                 await ctx.send("Queue is empty, leaving the channel...")
                 await vc.disconnect()
     else:
-        state.current_url = None
-        state.voice_client = None
+        state.reset_playback()
         await ctx.send("Queue is empty, leaving the channel...")
         await vc.disconnect()
 
@@ -49,8 +55,7 @@ class MusicCog(commands.Cog):
     async def on_voice_state_update(self, member, before, after):
         # Detect when the bot itself is disconnected from a voice channel
         if member == self.bot.user and before.channel is not None and after.channel is None:
-            state.voice_client = None
-            state.current_url = None
+            state.reset_playback()
 
     @commands.command()
     async def play(self, ctx, *, url: str):
@@ -137,8 +142,8 @@ class MusicCog(commands.Cog):
     async def leave(self, ctx):
         vc = ctx.voice_client
         if vc is not None:
+            state.reset_playback()
             await vc.disconnect()
-            state.voice_client = None
             await ctx.send("Leaving the voice channel.")
         else:
             await ctx.send("I'm not in a voice channel.")
