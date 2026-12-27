@@ -3,7 +3,7 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
 import state
@@ -57,6 +57,25 @@ async def get_queue():
     result["queue"] = [r for r in resolved[1:] if r is not None]
 
     return result
+
+
+@app.post("/api/skip")
+async def skip():
+    vc = state.voice_client
+    if vc is None or not vc.is_playing():
+        raise HTTPException(status_code=409, detail="Nothing playing")
+    vc.stop()
+    return {"ok": True}
+
+
+@app.delete("/api/queue/{index}")
+async def remove_from_queue(index: int, url: str = ""):
+    if index < 0 or index >= len(state.queue):
+        raise HTTPException(status_code=404, detail="Invalid index")
+    if url and state.queue[index] != url:
+        raise HTTPException(status_code=409, detail="Queue changed, refresh")
+    removed = state.queue.pop(index)
+    return {"removed": removed}
 
 
 async def _noop():

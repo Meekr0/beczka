@@ -8,4 +8,5 @@ how the cog is loaded by discord.py's extension system.
 queue = []
 current_url = None
 current_service = None
+voice_client = None  # set by musicCog, used by panel /api/skip
 title_cache = {}  # url -> title, avoids re-fetching from YouTube on every panel refresh

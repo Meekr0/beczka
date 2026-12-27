@@ -22,8 +22,22 @@
             padding: 1rem;
             margin-bottom: 0.5rem;
         }
-        .now-playing { border-left: 3px solid #1DB954; }
+        .now-playing { border-left: 3px solid #1DB954; display: flex; gap: 0.75rem; align-items: baseline; }
         .queue-item { display: flex; gap: 0.75rem; align-items: baseline; }
+        .remove-button {
+            display: none;
+            align-self: center;
+            background: none;
+            border: none;
+            color: #888;
+            cursor: pointer;
+            font-size: 1.5rem;
+            line-height: 1;
+            padding: 0.25rem 0.5rem;
+        }
+        .queue-item:hover .remove-button { display: inline; }
+        .now-playing:hover .remove-button { display: inline; }
+        .remove-button:hover { color: #ff5555; }
         .queue-num { color: #666; font-size: 0.85rem; min-width: 1.5rem; text-align: right; }
         .queue-title { flex: 1; }
         .empty { color: #666; font-style: italic; }
@@ -48,28 +62,42 @@
                 const res = await fetch('/api/queue');
                 const data = await res.json();
 
-                const currentEl = document.getElementById('current');
+                const currentElement = document.getElementById('current');
                 if (data.current) {
-                    currentEl.innerHTML =
+                    currentElement.innerHTML =
                         '<div class="card now-playing">' +
-                        '<div class="queue-title">' + escapeHtml(data.current.title) + '</div>' +
-                        '<div class="url">' + escapeHtml(data.current.url) + '</div>' +
+                        '<div class="queue-title">' + escapeHtml(data.current.title) +
+                        '<div class="url">' + escapeHtml(data.current.url) + '</div></div>' +
+                        '<button class="remove-button" id="skip-button" title="Skip">⏭</button>' +
                         '</div>';
+
+                    document.getElementById('skip-button').addEventListener('click', async () => {
+                        await fetch('/api/skip', { method: 'POST' });
+                        refresh();
+                    });
                 } else {
-                    currentEl.innerHTML = '<div class="card"><span class="empty">Nothing playing</span></div>';
+                    currentElement.innerHTML = '<div class="card"><span class="empty">Nothing playing</span></div>';
                 }
 
-                const queueEl = document.getElementById('queue');
+                const queueElement = document.getElementById('queue');
                 if (data.queue.length === 0) {
-                    queueEl.innerHTML = '<div class="card"><span class="empty">Queue is empty</span></div>';
+                    queueElement.innerHTML = '<div class="card"><span class="empty">Queue is empty</span></div>';
                 } else {
-                    queueEl.innerHTML = data.queue.map((item, i) =>
+                    queueElement.innerHTML = data.queue.map((item, i) =>
                         '<div class="card queue-item">' +
                         '<span class="queue-num">' + (i + 1) + '.</span>' +
                         '<div class="queue-title">' + escapeHtml(item.title) +
                         '<div class="url">' + escapeHtml(item.url) + '</div></div>' +
+                        '<button class="remove-button" data-idx="' + i + '" data-url="' + escapeHtml(item.url) + '" title="Remove">×</button>' +
                         '</div>'
                     ).join('');
+
+                    queueElement.querySelectorAll('.remove-button').forEach(button => {
+                        button.addEventListener('click', async () => {
+                            await fetch('/api/queue/' + button.dataset.idx + '?url=' + encodeURIComponent(button.dataset.url), { method: 'DELETE' });
+                            refresh();
+                        });
+                    });
                 }
 
                 document.getElementById('status').textContent =
@@ -80,7 +108,7 @@
         }
 
         function escapeHtml(str) {
-            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         refresh();

@@ -19,6 +19,7 @@ async def playNext(ctx, vc):
         isAudioDownloaded = await service.download_audio(state.current_url, AUDIO_FILE_PATH)
         if isAudioDownloaded:
             await ctx.send(f'Now playing: {title}')
+            state.voice_client = vc
             vc.play(discord.FFmpegPCMAudio(AUDIO_FILE_PATH), after=lambda e: asyncio.run_coroutine_threadsafe(playNext(ctx, vc), vc.loop))
         else:
             await ctx.send("Couldn't download the file")
@@ -26,10 +27,12 @@ async def playNext(ctx, vc):
                 await playNext(ctx, vc)
             else:
                 state.current_url = None
+                state.voice_client = None
                 await ctx.send("Queue is empty, leaving the channel...")
                 await vc.disconnect()
     else:
         state.current_url = None
+        state.voice_client = None
         await ctx.send("Queue is empty, leaving the channel...")
         await vc.disconnect()
 
@@ -110,6 +113,7 @@ class MusicCog(commands.Cog):
         vc = ctx.voice_client
         if vc is not None:
             await vc.disconnect()
+            state.voice_client = None
             await ctx.send("Leaving the voice channel.")
         else:
             await ctx.send("I'm not in a voice channel.")
