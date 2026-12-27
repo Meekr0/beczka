@@ -9,4 +9,5 @@ queue = []
 current_url = None
 current_service = None
 voice_client = None  # set by musicCog, used by panel /api/skip
+last_ctx = None      # last Discord ctx from !play, used by panel to trigger playback
 title_cache = {}  # url -> title, avoids re-fetching from YouTube on every panel refresh

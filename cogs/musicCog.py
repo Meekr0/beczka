@@ -45,8 +45,16 @@ class MusicCog(commands.Cog):
     async def on_ready(self):
         print("MusicCog Ready")
 
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after):
+        # Detect when the bot itself is disconnected from a voice channel
+        if member == self.bot.user and before.channel is not None and after.channel is None:
+            state.voice_client = None
+            state.current_url = None
+
     @commands.command()
     async def play(self, ctx, *, url: str):
+        state.last_ctx = ctx
 
         # Detect service from URL
         detected_service = detect_service(url)
@@ -69,6 +77,7 @@ class MusicCog(commands.Cog):
             vc = await vc.connect()
         else:
             vc = currentChannel
+        state.voice_client = vc
 
         # Check if URL is a playlist
         is_playlist = await service.is_playlist(url)

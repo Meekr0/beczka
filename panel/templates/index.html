@@ -43,10 +43,73 @@
         .empty { color: #666; font-style: italic; }
         .url { color: #666; font-size: 0.75rem; word-break: break-all; margin-top: 0.25rem; }
         #status { font-size: 0.75rem; color: #555; margin-top: 2rem; text-align: center; }
+        #add-form { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        #add-url {
+            flex: 1;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 6px;
+            color: #e0e0e0;
+            padding: 0.5rem 0.75rem;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        #add-url:focus { border-color: #1DB954; }
+        #add-button {
+            background: #1DB954;
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        #add-button:hover { background: #1ed760; }
+        #add-button:disabled { background: #444; cursor: not-allowed; }
+        #toast-container {
+            position: fixed;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            width: max-content;
+            max-width: 90vw;
+        }
+        .toast {
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            animation: toast-in 0.2s ease-out;
+            cursor: pointer;
+        }
+        .toast-error { background: #cc3333; color: #fff; }
+        .toast-success { background: #1DB954; color: #fff; }
+        .toast-info { background: #3366cc; color: #fff; }
+        .toast.hiding { animation: toast-out 0.2s ease-in forwards; }
+        @keyframes toast-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes toast-out {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
     </style>
 </head>
 <body>
+    <div id="toast-container"></div>
     <h1>Beczka</h1>
+
+    <form id="add-form">
+        <input type="text" id="add-url" placeholder="Paste YouTube URL..." autocomplete="off" />
+        <button type="submit" id="add-button">Add</button>
+    </form>
 
     <h2>Now playing</h2>
     <div id="current"></div>
@@ -57,9 +120,43 @@
     <div id="status"></div>
 
     <script>
+        function showToast(message, type = 'info', duration = 4000) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast toast-' + type;
+            toast.textContent = message;
+            toast.addEventListener('click', () => dismiss());
+            container.appendChild(toast);
+
+            function dismiss() {
+                toast.classList.add('hiding');
+                setTimeout(() => toast.remove(), 200);
+            }
+            if (duration > 0) setTimeout(dismiss, duration);
+        }
+
+        function showError(message) { showToast(message, 'error', 5000); }
+        function showSuccess(message) { showToast(message, 'success', 3000); }
+
+        async function apiFetch(url, options) {
+            try {
+                const res = await fetch(url, options);
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    showError(data.detail || ('HTTP ' + res.status));
+                    return null;
+                }
+                return res;
+            } catch (e) {
+                showError('Panel connection error');
+                return null;
+            }
+        }
+
         async function refresh() {
             try {
-                const res = await fetch('/api/queue');
+                const res = await apiFetch('/api/queue');
+                if (!res) return;
                 const data = await res.json();
 
                 const currentElement = document.getElementById('current');
@@ -72,7 +169,8 @@
                         '</div>';
 
                     document.getElementById('skip-button').addEventListener('click', async () => {
-                        await fetch('/api/skip', { method: 'POST' });
+                        const res = await apiFetch('/api/skip', { method: 'POST' });
+                        if (res) showSuccess('Skipped');
                         refresh();
                     });
                 } else {
@@ -94,7 +192,8 @@
 
                     queueElement.querySelectorAll('.remove-button').forEach(button => {
                         button.addEventListener('click', async () => {
-                            await fetch('/api/queue/' + button.dataset.idx + '?url=' + encodeURIComponent(button.dataset.url), { method: 'DELETE' });
+                            const res = await apiFetch('/api/queue/' + button.dataset.idx + '?url=' + encodeURIComponent(button.dataset.url), { method: 'DELETE' });
+                            if (res) showSuccess('Removed');
                             refresh();
                         });
                     });
@@ -103,13 +202,37 @@
                 document.getElementById('status').textContent =
                     'Refreshed: ' + new Date().toLocaleTimeString('en-US');
             } catch (e) {
-                document.getElementById('status').textContent = 'Panel connection error';
+                showError('Panel connection error');
             }
         }
 
         function escapeHtml(str) {
             return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
+
+        document.getElementById('add-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('add-url');
+            const button = document.getElementById('add-button');
+            const url = input.value.trim();
+            if (!url) return;
+
+            button.disabled = true;
+            button.textContent = '...';
+            const res = await apiFetch('/api/queue', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+            if (res) {
+                const data = await res.json();
+                input.value = '';
+                showSuccess('Added ' + data.added + ' track(s)');
+            }
+            button.disabled = false;
+            button.textContent = 'Add';
+            refresh();
+        });
 
         refresh();
         setInterval(refresh, 2000);

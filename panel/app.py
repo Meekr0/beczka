@@ -68,6 +68,46 @@ async def skip():
     return {"ok": True}
 
 
+@app.post("/api/queue")
+async def add_to_queue(payload: dict):
+    url = payload.get("url", "").strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="URL is required")
+
+    vc = state.voice_client
+    if vc is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Bot is not on a voice channel. Use !play on Discord first."
+        )
+
+    detected = detect_service(url)
+    if detected is None:
+        raise HTTPException(status_code=400, detail="Unsupported URL")
+
+    service = get_service_instance(detected)
+
+    if await service.is_playlist(url):
+        playlist_urls = await service.get_playlist_urls(url)
+        valid_urls = [u for u in playlist_urls if detect_service(u) is not None]
+        if not valid_urls:
+            raise HTTPException(status_code=400, detail="No supported URLs in playlist")
+        state.queue.extend(valid_urls)
+        added = len(valid_urls)
+    else:
+        state.queue.append(url)
+        title = await service.get_title(url)
+        state.title_cache[url] = title
+        added = 1
+
+    # If bot is on a voice channel but not playing, start playback
+    if not vc.is_playing() and state.last_ctx is not None:
+        from cogs.musicCog import playNext
+        await playNext(state.last_ctx, vc)
+
+    return {"ok": True, "added": added}
+
+
 @app.delete("/api/queue/{index}")
 async def remove_from_queue(index: int, url: str = ""):
     if index < 0 or index >= len(state.queue):
