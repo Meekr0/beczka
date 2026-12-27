@@ -8,6 +8,31 @@ from pytubefix import YouTube, Playlist
 
 from services.base_service import BaseService
 
+_MAX_ATTEMPTS = 3
+_RETRYABLE_STATUS_CODES = {403}
+
+
+def _is_retryable(e: Exception) -> bool:
+    """Check if the exception is a transient HTTP error worth retrying."""
+    status = getattr(e, "code", None) or getattr(getattr(e, "response", None), "status_code", None)
+    if status is not None:
+        return status in _RETRYABLE_STATUS_CODES
+    return "403" in str(e)
+
+
+async def _with_retry(sync_fn, *args):
+    """Run a blocking pytubefix call, retrying transient 403 errors with backoff."""
+    for attempt in range(_MAX_ATTEMPTS):
+        try:
+            return await asyncio.to_thread(sync_fn, *args)
+        except Exception as e:
+            print(f'Error: {str(e)}')
+            if attempt < _MAX_ATTEMPTS - 1 and _is_retryable(e):
+                await asyncio.sleep(2 ** attempt)
+            else:
+                return None
+    return None
+
 
 def _download_audio_sync(url: str, output_path: str) -> bool:
     dir_path = os.path.dirname(output_path)
@@ -65,20 +90,13 @@ class YouTubeService(BaseService):
     @staticmethod
     async def download_audio(url: str, output_path: str) -> bool:
         """Download audio from YouTube URL to the specified path."""
-        try:
-            return await asyncio.to_thread(_download_audio_sync, url, output_path)
-        except Exception as e:
-            print(f'Error: {str(e)}')
-            return False
+        result = await _with_retry(_download_audio_sync, url, output_path)
+        return bool(result)
 
     @staticmethod
-    async def get_title(url: str) -> str:
-        """Get the title of the YouTube video."""
-        try:
-            return await asyncio.to_thread(_get_title_sync, url)
-        except Exception as e:
-            print(f'Error: {str(e)}')
-            return "Something went wrong"
+    async def get_title(url: str) -> str | None:
+        """Get the title of the YouTube video. Returns None if it cannot be fetched."""
+        return await _with_retry(_get_title_sync, url)
 
     @staticmethod
     def get_thumbnail_url(url: str) -> str | None:

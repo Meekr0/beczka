@@ -31,8 +31,9 @@ async def _resolve_title(url: str) -> dict | None:
         return None
 
     title = await service.get_title(url)
-    state.title_cache[url] = title
-    return {"url": url, "title": title, "thumbnail": thumbnail}
+    if title is not None:
+        state.title_cache[url] = title
+    return {"url": url, "title": title or url, "thumbnail": thumbnail}
 
 
 @app.get("/")
@@ -118,7 +119,8 @@ async def add_to_queue(payload: dict):
     else:
         state.queue.append(url)
         title = await service.get_title(url)
-        state.title_cache[url] = title
+        if title is not None:
+            state.title_cache[url] = title
         added = 1
 
     # If bot is on a voice channel but not playing, start playback
