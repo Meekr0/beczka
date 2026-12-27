@@ -220,6 +220,16 @@
             border-radius: 6px;
             padding: 0.5rem 0.75rem;
             flex-shrink: 0;
+            cursor: grab;
+        }
+        .queue-item:active { cursor: grabbing; }
+        .queue-item.dragging {
+            opacity: 0.4;
+            border-color: var(--purple);
+        }
+        .queue-item.drag-over {
+            border-color: var(--cyan);
+            border-style: dashed;
         }
         .queue-num { color: var(--muted); font-size: 0.8rem; min-width: 1.5rem; text-align: right; flex-shrink: 0; }
         .queue-title { flex: 1; min-width: 0; font-size: 0.85rem; }
@@ -354,6 +364,12 @@
             }
         }
 
+        let isDragging = false;
+
+        document.addEventListener('mouseup', () => {
+            setTimeout(() => { isDragging = false; }, 50);
+        });
+
         async function refresh() {
             try {
                 const res = await apiFetch('/api/queue');
@@ -406,11 +422,16 @@
                 const count = data.queue.length;
                 document.getElementById('queue-count').textContent =
                     count === 0 ? 'empty' : count + (count === 1 ? ' track' : ' tracks');
+                if (isDragging) {
+                    document.getElementById('status').textContent =
+                        'Updated ' + new Date().toLocaleTimeString('en-US');
+                    return;
+                }
                 if (count === 0) {
                     queueElement.innerHTML = '<span class="empty">Queue is empty</span>';
                 } else {
                     queueElement.innerHTML = data.queue.map((item, i) =>
-                        '<div class="queue-item">' +
+                        '<div class="queue-item" draggable="true" data-idx="' + i + '" data-url="' + escapeHtml(item.url) + '">' +
                         '<span class="queue-num">' + (i + 1) + '.</span>' +
                         '<div class="queue-title">' + escapeHtml(item.title) +
                         '<div class="url">' + escapeHtml(item.url) + '</div></div>' +
@@ -419,9 +440,66 @@
                     ).join('');
 
                     queueElement.querySelectorAll('.icon-button').forEach(button => {
-                        button.addEventListener('click', async () => {
+                        button.addEventListener('click', async (e) => {
+                            e.stopPropagation();
                             const res = await apiFetch('/api/queue/' + button.dataset.idx + '?url=' + encodeURIComponent(button.dataset.url), { method: 'DELETE' });
                             if (res) showSuccess('Removed');
+                            refresh();
+                        });
+                    });
+
+                    let dragSrcIdx = null;
+
+                    queueElement.querySelectorAll('.queue-item').forEach(item => {
+                        item.addEventListener('mousedown', (e) => {
+                            if (e.target.closest('.icon-button')) return;
+                            isDragging = true;
+                        });
+
+                        item.addEventListener('dragstart', (e) => {
+                            isDragging = true;
+                            dragSrcIdx = parseInt(item.dataset.idx, 10);
+                            item.classList.add('dragging');
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', item.dataset.idx);
+                        });
+
+                        item.addEventListener('dragend', () => {
+                            isDragging = false;
+                            dragSrcIdx = null;
+                            item.classList.remove('dragging');
+                            queueElement.querySelectorAll('.queue-item').forEach(i => i.classList.remove('drag-over'));
+                        });
+
+                        item.addEventListener('dragover', (e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (item.dataset.idx !== String(dragSrcIdx)) {
+                                item.classList.add('drag-over');
+                            }
+                        });
+
+                        item.addEventListener('dragleave', () => {
+                            item.classList.remove('drag-over');
+                        });
+
+                        item.addEventListener('drop', async (e) => {
+                            e.preventDefault();
+                            item.classList.remove('drag-over');
+                            const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                            const toIdx = parseInt(item.dataset.idx, 10);
+                            if (fromIdx === toIdx || isNaN(fromIdx) || isNaN(toIdx)) return;
+
+                            const res = await apiFetch('/api/queue/move', {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    from_index: fromIdx,
+                                    to_index: toIdx,
+                                    url: queueElement.querySelectorAll('.queue-item')[fromIdx]?.dataset.url || ''
+                                })
+                            });
+                            if (res) showSuccess('Moved');
                             refresh();
                         });
                     });
