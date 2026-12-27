@@ -67,6 +67,26 @@
         }
         #add-button:hover { background: #1ed760; }
         #add-button:disabled { background: #444; cursor: not-allowed; }
+        #bot-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            background: #2a2a2a;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+            font-size: 0.8rem;
+        }
+        .led {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .led-online { background: #1DB954; box-shadow: 0 0 6px #1DB954; }
+        .led-offline { background: #555; }
+        #bot-status-text { color: #888; }
+        #bot-status-text strong { color: #e0e0e0; font-weight: 500; }
         #toast-container {
             position: fixed;
             top: 1rem;
@@ -105,6 +125,11 @@
 <body>
     <div id="toast-container"></div>
     <h1>Beczka</h1>
+
+    <div id="bot-status">
+        <span class="led led-offline" id="bot-led"></span>
+        <span id="bot-status-text">Connecting...</span>
+    </div>
 
     <form id="add-form">
         <input type="text" id="add-url" placeholder="Paste YouTube URL..." autocomplete="off" />
@@ -158,6 +183,16 @@
                 const res = await apiFetch('/api/queue');
                 if (!res) return;
                 const data = await res.json();
+
+                const led = document.getElementById('bot-led');
+                const statusText = document.getElementById('bot-status-text');
+                if (data.bot.connected) {
+                    led.className = 'led led-online';
+                    statusText.innerHTML = 'Connected to <strong>' + escapeHtml(data.bot.guild) + '</strong> / <strong>' + escapeHtml(data.bot.channel) + '</strong>';
+                } else {
+                    led.className = 'led led-offline';
+                    statusText.textContent = 'Not connected — use !play on Discord first';
+                }
 
                 const currentElement = document.getElementById('current');
                 if (data.current) {

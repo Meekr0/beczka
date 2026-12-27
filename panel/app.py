@@ -40,7 +40,16 @@ async def panel():
 
 @app.get("/api/queue")
 async def get_queue():
-    result: dict = {"current": None, "queue": []}
+    vc = state.voice_client
+    result: dict = {
+        "current": None,
+        "queue": [],
+        "bot": {
+            "connected": vc is not None,
+            "guild": vc.guild.name if vc else None,
+            "channel": vc.channel.name if vc else None,
+        },
+    }
 
     current = None
     if state.current_url:
