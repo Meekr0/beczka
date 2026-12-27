@@ -13,6 +13,7 @@ load_dotenv()
 BOT_TOKEN = os.getenv('DISCORD_TOKEN')
 PREFIXES = os.getenv('DISCORD_PREFIX', '!').split(',') if ',' in os.getenv('DISCORD_PREFIX', '!') else [os.getenv('DISCORD_PREFIX', '!')]
 PANEL_PORT = int(os.getenv('PANEL_PORT', '6769'))
+PANEL_HOST = os.getenv('PANEL_HOST', '127.0.0.1')
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -36,7 +37,7 @@ async def on_ready():
 async def main():
     config = uvicorn.Config(
         "panel.app:app",
-        host="127.0.0.1",
+        host=PANEL_HOST,
         port=PANEL_PORT,
         log_level="info",
     )
