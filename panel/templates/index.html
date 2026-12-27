@@ -88,6 +88,20 @@
         .led-offline { background: #555; }
         #bot-status-text { color: #888; }
         #bot-status-text strong { color: #e0e0e0; font-weight: 500; }
+        #leave-button {
+            display: none;
+            margin-left: auto;
+            background: none;
+            border: 1px solid #cc3333;
+            border-radius: 6px;
+            color: #ff5555;
+            cursor: pointer;
+            padding: 0.25rem 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        #leave-button:hover { background: #cc3333; color: #fff; }
         #toast-container {
             position: fixed;
             top: 1rem;
@@ -130,6 +144,7 @@
     <div id="bot-status">
         <span class="led led-offline" id="bot-led"></span>
         <span id="bot-status-text">Connecting...</span>
+        <button id="leave-button" title="Disconnect the bot from the voice channel and clear the queue">Leave channel</button>
     </div>
 
     <form id="add-form">
@@ -194,6 +209,7 @@
                     led.className = 'led led-offline';
                     statusText.textContent = 'Not connected — use !play on Discord first';
                 }
+                document.getElementById('leave-button').style.display = data.bot.connected ? 'inline' : 'none';
 
                 const currentElement = document.getElementById('current');
                 if (data.current) {
@@ -246,6 +262,12 @@
         function escapeHtml(str) {
             return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
+
+        document.getElementById('leave-button').addEventListener('click', async () => {
+            const res = await apiFetch('/api/leave', { method: 'POST' });
+            if (res) showSuccess('Bot left the voice channel');
+            refresh();
+        });
 
         document.getElementById('add-form').addEventListener('submit', async (e) => {
             e.preventDefault();

@@ -79,6 +79,16 @@ async def skip():
     return {"ok": True}
 
 
+@app.post("/api/leave")
+async def leave():
+    vc = state.voice_client
+    if vc is None:
+        raise HTTPException(status_code=409, detail="Bot is not on a voice channel")
+    state.reset_playback()
+    await vc.disconnect()
+    return {"ok": True}
+
+
 @app.post("/api/queue")
 async def add_to_queue(payload: dict):
     url = payload.get("url", "").strip()
