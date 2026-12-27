@@ -18,6 +18,8 @@ INDEX_HTML_PATH = Path(__file__).parent / "templates" / "index.html"
 # with the cached title or the URL, and missing titles fill in via cache.
 # A failed URL is retried at most once per _TITLE_RETRY_COOLDOWN seconds.
 _TITLE_RETRY_COOLDOWN = 60.0
+_TITLE_LOADING = "Loading title..."
+_TITLE_UNAVAILABLE = "Title unavailable"
 _pending_title_fetches: set[str] = set()
 _title_retry_after: dict[str, float] = {}
 _background_tasks: set[asyncio.Task] = set()
@@ -40,7 +42,12 @@ async def _resolve_title(url: str) -> dict | None:
         return None
 
     _schedule_title_fetch(service, url)
-    return {"url": url, "title": url, "thumbnail": thumbnail}
+    if url in _pending_title_fetches:
+        title = _TITLE_LOADING
+    else:
+        # Not pending means the fetch failed and the URL is cooling down.
+        title = _TITLE_UNAVAILABLE
+    return {"url": url, "title": title, "thumbnail": thumbnail}
 
 
 def _schedule_title_fetch(service, url: str) -> None:
