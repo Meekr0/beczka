@@ -1,6 +1,7 @@
 """Admin panel for Beczka — FastAPI app served alongside the Discord bot."""
 
 import asyncio
+import random
 import time
 from pathlib import Path
 
@@ -196,6 +197,11 @@ async def move_in_queue(payload: dict):
 
     item = state.queue.pop(from_index)
     state.queue.insert(to_index, item)
+    return {"ok": True}
+
+@app.post("/api/queue/shuffle")
+async def shuffle_queue():
+    random.shuffle(state.queue)
     return {"ok": True}
 
 

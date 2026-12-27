@@ -233,6 +233,18 @@
         }
         .queue-num { color: var(--muted); font-size: 0.8rem; min-width: 1.5rem; text-align: right; flex-shrink: 0; }
         .queue-title { flex: 1; min-width: 0; font-size: 0.85rem; }
+        .queue-header-right { display: flex; align-items: center; gap: 0.5rem; }
+        #shuffle-button {
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 0.15rem 0.3rem;
+            line-height: 0;
+        }
+        #shuffle-button svg { display: block; }
+        #shuffle-button:hover { color: var(--cyan); }
+        #shuffle-button:disabled { color: var(--border); cursor: not-allowed; }
 
         /* Toasts */
         #toast-container {
@@ -325,7 +337,7 @@
         </section>
 
         <section class="panel" id="queue-panel">
-            <h2>Queue <span class="count" id="queue-count"></span></h2>
+            <h2>Queue <span class="queue-header-right"><span class="count" id="queue-count"></span><button id="shuffle-button" title="Shuffle queue" aria-label="Shuffle queue"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg></button></span></h2>
             <div id="queue"></div>
         </section>
     </div>
@@ -422,6 +434,7 @@
                 const count = data.queue.length;
                 document.getElementById('queue-count').textContent =
                     count === 0 ? 'empty' : count + (count === 1 ? ' track' : ' tracks');
+                document.getElementById('shuffle-button').disabled = count === 0;
                 if (isDragging) {
                     document.getElementById('status').textContent =
                         'Updated ' + new Date().toLocaleTimeString('en-US');
@@ -519,6 +532,12 @@
         document.getElementById('leave-button').addEventListener('click', async () => {
             const res = await apiFetch('/api/leave', { method: 'POST' });
             if (res) showSuccess('Bot left the voice channel');
+            refresh();
+        });
+
+        document.getElementById('shuffle-button').addEventListener('click', async () => {
+            const res = await apiFetch('/api/queue/shuffle', { method: 'POST' });
+            if (res) showSuccess('Queue shuffled');
             refresh();
         });
 
