@@ -4,6 +4,32 @@
 
 Nothing less, nothing more. Simple as. 
 
+## Table of Contents
+
+- [Features](#features)
+- [How does it work?](#how-does-it-work)
+- [Available Commands](#available-commands)
+- [Quick Start](#quick-start)
+  - [Requirements](#requirements)
+  - [Installation](#installation)
+- [Usage](#usage)
+  - [Basic Commands](#basic-commands)
+  - [Playlists](#playlists)
+- [Configuration](#configuration)
+  - [Environment Variables](#environment-variables)
+  - [Multiple Prefixes](#multiple-prefixes)
+  - [How to Update?](#how-to-update)
+  - [Supported Versions](#supported-versions)
+- [Supported Platforms](#supported-platforms)
+- [Troubleshooting](#troubleshooting)
+  - [Bot doesn't respond to commands](#bot-doesnt-respond-to-commands)
+  - [Bot doesn't join voice channel](#bot-doesnt-join-voice-channel)
+  - [Music doesn't play](#music-doesnt-play)
+  - [Installation dependency errors](#installation-dependency-errors)
+- [License](#license)
+- [Support](#support)
+- [AI Usage](#ai-usage)
+
 ## Features
 
 - **100% self-hosted** - Nothing ever leaves your device
