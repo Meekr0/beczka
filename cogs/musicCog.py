@@ -192,6 +192,25 @@ class MusicCog(commands.Cog):
         title = state.title_cache.get(url, url)
         await ctx.send(f"Removed: {title}")
 
+    @commands.command()
+    async def move(self, ctx, from_index: int, to_index: int):
+        if not state.queue:
+            await ctx.send("Queue is empty.")
+            return
+        if from_index < 1 or from_index > len(state.queue):
+            await ctx.send(f"Invalid from_index. Queue has {len(state.queue)} tracks.")
+            return
+        if to_index < 1 or to_index > len(state.queue):
+            await ctx.send(f"Invalid to_index. Queue has {len(state.queue)} tracks.")
+            return
+        if from_index == to_index:
+            await ctx.send("Source and destination are the same.")
+            return
+        url = state.queue.pop(from_index - 1)
+        state.queue.insert(to_index - 1, url)
+        title = state.title_cache.get(url, url)
+        await ctx.send(f"Moved '{title}' from position {from_index} to {to_index}.")
+
     async def generateQueue(self, limit=None):
         msg = ""
         for i, url in enumerate(state.queue[:limit] if limit else state.queue):
