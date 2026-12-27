@@ -7,16 +7,7 @@ from discord.ext import commands
 
 from dotenv import load_dotenv
 
-# Load environment variables from the appropriate file
-# Priority: .env.development > .env
-if os.path.exists('.env.development'):
-    load_dotenv('.env.development')
-elif os.path.exists('.env'):
-    load_dotenv('.env')
-
-# Determine the environment
-environment = os.getenv('ENVIRONMENT', 'production')
-print(f"Running in {environment} environment.")
+load_dotenv()
 
 # Load configuration from environment variables
 BOT_TOKEN = os.getenv('DISCORD_TOKEN')
