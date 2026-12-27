@@ -118,6 +118,22 @@ class MusicCog(commands.Cog):
                 await playNext(ctx, vc)
 
     @commands.command()
+    async def join(self, ctx):
+        state.last_ctx = ctx
+
+        if ctx.author.voice is None or ctx.author.voice.channel is None:
+            await ctx.send("Join a voice channel first.")
+            return
+
+        if ctx.voice_client is not None:
+            await ctx.send("I'm already in a voice channel.")
+            return
+
+        vc = await ctx.author.voice.channel.connect()
+        state.voice_client = vc
+        await ctx.send(f"Joined '{vc.channel.name}' — ready. Add tracks via panel or !play.")
+
+    @commands.command()
     async def leave(self, ctx):
         vc = ctx.voice_client
         if vc is not None:
