@@ -90,7 +90,8 @@ Only a single file ever gets stored on your machine - download only happens when
   ```
 
 3. **Configure the bot:**
-   - Open .env with a text editor of your choice
+   - Copy the template: `cp .env.example .env`
+   - Open `.env` with a text editor of your choice
    - Edit the following two variables:
    - `DISCORD_TOKEN`: Your bot token, generated from [Discord Developer Portal](https://discord.com/developers/applications)
    - `DISCORD_PREFIX`: Command prefix (default is `!`, i.e. `!play`)

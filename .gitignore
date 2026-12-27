@@ -14,11 +14,9 @@ audio/
 data/audio/
 
 # Environment files
-.env.development
-.env.test
-.env.production
-.env.local
+.env
 .env.*
+!.env.example
 
 # Old config files (deprecated)
 .config.Development.json
