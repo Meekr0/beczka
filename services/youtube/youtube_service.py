@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import re
 from typing import List
@@ -7,6 +8,8 @@ from urllib.parse import parse_qs, urlparse
 from pytubefix import YouTube, Playlist
 
 from services.base_service import BaseService
+
+logger = logging.getLogger(__name__)
 
 _MAX_ATTEMPTS = 3
 _RETRYABLE_STATUS_CODES = {403}
@@ -26,7 +29,7 @@ async def _with_retry(sync_fn, *args):
         try:
             return await asyncio.to_thread(sync_fn, *args)
         except Exception as e:
-            print(f'Error: {str(e)}')
+            logger.exception("YouTube request failed (attempt %d/%d)", attempt + 1, _MAX_ATTEMPTS)
             if attempt < _MAX_ATTEMPTS - 1 and _is_retryable(e):
                 await asyncio.sleep(2 ** attempt)
             else:

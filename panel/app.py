@@ -13,6 +13,10 @@ app = FastAPI(title="Beczka Admin Panel", docs_url=None, redoc_url=None)
 
 INDEX_HTML_PATH = Path(__file__).parent / "templates" / "index.html"
 
+# Caps concurrent title fetches so a panel refresh can't burst-request YouTube
+_TITLE_FETCH_LIMIT = 4
+_title_semaphore = asyncio.Semaphore(_TITLE_FETCH_LIMIT)
+
 
 async def _resolve_title(url: str) -> dict | None:
     """Resolve a single URL to {url, title, thumbnail}. Returns None for playlists.
@@ -30,7 +34,8 @@ async def _resolve_title(url: str) -> dict | None:
     if await service.is_playlist(url):
         return None
 
-    title = await service.get_title(url)
+    async with _title_semaphore:
+        title = await service.get_title(url)
     if title is not None:
         state.title_cache[url] = title
     return {"url": url, "title": title or url, "thumbnail": thumbnail}
