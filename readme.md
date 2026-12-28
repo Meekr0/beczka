@@ -17,6 +17,7 @@ Nothing less, nothing more. Simple as.
   - [Basic Commands](#basic-commands)
   - [Playlists](#playlists)
 - [Admin Panel](#admin-panel)
+- [Panel Tunnel Flags](#panel-tunnel-flags)
 - [Configuration](#configuration)
   - [Environment Variables](#environment-variables)
   - [Multiple Prefixes](#multiple-prefixes)
@@ -34,7 +35,7 @@ Nothing less, nothing more. Simple as.
 
 ## Features
 
-- **100% self-hosted** - Nothing ever leaves your device
+- **100% self-hosted** - Runs locally on your machine [^1]
 - **Your own API key** - you have full control over what happens.
 - **Play any music available on YouTube** - no matter the length.
 - **Browser-based admin panel** - control playback and queue from your browser.
@@ -47,9 +48,11 @@ When you play music through Beczka, the following sequence of events happens:
    1. Audio from the provided YouTube URL is downloaded into 'audio.webm' file. You can find it in data/audio/ directory. 
    2. The bot then uses FFmpeg to turn audio from the file into Discord output.
 
-It really is that simple. Nothing ever leaves your device, everything happens locally.
+It really is that simple. Beczka runs locally and keeps its working files on your machine.[^1]
 
 Only a single file ever gets stored on your machine - download only happens when it is needed, never before. When you get to the next track, the file is overwritten. 
+
+[^1]: The optional [panel quick tunnel](#panel-tunnel-flags) exposes the admin's panel publicly through Cloudflare's network. Beczka does not add persistent storage for tunnel traffic; Cloudflare may process network metadata and logs under its own policies. If disabled, everything happens 100% locally, and nothing ever leaves your device.
 
 ## Available Commands
 
@@ -61,6 +64,8 @@ Only a single file ever gets stored on your machine - download only happens when
 | `!clear` | Clear the entire queue | 
 | `!shuffle` | Randomly shuffle the queue | 
 | `!leave` | Bot leaves the voice channel | 
+| `!panel` | Create a temporary quick tunnel to the admin panel (enabled by default; opt out with `PANEL_TUNNEL_ENABLED=false`) |
+| `!panelstop` | Close the temporary quick tunnel to the admin panel |
 
 ## Quick Start
 
@@ -165,6 +170,16 @@ Beczka ships with a browser-based admin panel, served alongside the Discord bot.
 
 The panel port and bind address are configured via `PANEL_PORT` and `PANEL_HOST`.
 
+## Panel Tunnel Flags
+
+The `!panel` command creates a temporary Cloudflare quick tunnel to the admin panel. Running it while a tunnel is active returns the existing URL without restarting the tunnel. Use `!panelstop` to close it early. `cloudflared` must be installed and available on `PATH`.
+
+- `PANEL_TUNNEL_ENABLED` (default: `true`): Loads the `!panel` and `!panelstop` commands. Set it to `false` to disable them completely.
+- `PANEL_TUNNEL_REQUIRE_ADMIN` (default: `false`): Requires Discord administrator permission to run `!panel` and `!panelstop`. It has no effect when `PANEL_TUNNEL_ENABLED=false`, because the commands are not loaded.
+- `PANEL_TUNNEL_TTL_MINUTES` (default: `240`): Sets the tunnel lifetime in minutes. The tunnel closes automatically when the time expires.
+
+The `!panel` command posts a public `trycloudflare.com` URL in the command channel. Anyone with that URL can control the panel. The administrator requirement applies only to running the commands, not to using the URL.
+
 ## Configuration
 
 ### Environment Variables
@@ -175,6 +190,9 @@ The panel port and bind address are configured via `PANEL_PORT` and `PANEL_HOST`
 | `DISCORD_PREFIX` | Bot command prefix | `!` |
 | `PANEL_PORT` | Admin panel port | `6769` |
 | `PANEL_HOST` | Admin panel bind address | `0.0.0.0` (Docker) |
+| `PANEL_TUNNEL_ENABLED` | Load the `!panel` and `!panelstop` commands; set to `false` to opt out | `true` |
+| `PANEL_TUNNEL_REQUIRE_ADMIN` | Require administrator permission for `!panel` and `!panelstop` | `false` |
+| `PANEL_TUNNEL_TTL_MINUTES` | Quick tunnel lifetime | `240` |
 
 ### Multiple Prefixes
 
