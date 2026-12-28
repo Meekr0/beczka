@@ -14,6 +14,7 @@ BOT_TOKEN = os.getenv('DISCORD_TOKEN')
 PREFIXES = os.getenv('DISCORD_PREFIX', '!').split(',') if ',' in os.getenv('DISCORD_PREFIX', '!') else [os.getenv('DISCORD_PREFIX', '!')]
 PANEL_PORT = int(os.getenv('PANEL_PORT', '6769'))
 PANEL_HOST = os.getenv('PANEL_HOST', '127.0.0.1')
+PANEL_TUNNEL_ENABLED = os.getenv('PANEL_TUNNEL_ENABLED', 'true').strip().lower() in ('1', 'true', 'yes', 'on')
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -31,6 +32,8 @@ bot = commands.Bot(command_prefix=custom_prefixes, intents=intents)
 @bot.event
 async def on_ready():
     await bot.load_extension("cogs.musicCog")
+    if PANEL_TUNNEL_ENABLED:
+        await bot.load_extension("cogs.panelTunnelCog")
     print("Ready!")
 
 

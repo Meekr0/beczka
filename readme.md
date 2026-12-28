@@ -17,6 +17,7 @@ Nothing less, nothing more. Simple as.
   - [Basic Commands](#basic-commands)
   - [Playlists](#playlists)
 - [Admin Panel](#admin-panel)
+- [Panel Tunnel Flags](#panel-tunnel-flags)
 - [Configuration](#configuration)
   - [Environment Variables](#environment-variables)
   - [Multiple Prefixes](#multiple-prefixes)
@@ -61,6 +62,7 @@ Only a single file ever gets stored on your machine - download only happens when
 | `!clear` | Clear the entire queue | 
 | `!shuffle` | Randomly shuffle the queue | 
 | `!leave` | Bot leaves the voice channel | 
+| `!panel` | Create a temporary quick tunnel to the admin panel (enabled by default; opt out with `PANEL_TUNNEL_ENABLED=false`) |
 
 ## Quick Start
 
@@ -165,6 +167,16 @@ Beczka ships with a browser-based admin panel, served alongside the Discord bot.
 
 The panel port and bind address are configured via `PANEL_PORT` and `PANEL_HOST`.
 
+## Panel Tunnel Flags
+
+The `!panel` command creates a temporary Cloudflare quick tunnel to the admin panel. `cloudflared` must be installed and available on `PATH`.
+
+- `PANEL_TUNNEL_ENABLED` (default: `true`): Loads the `!panel` command. Set it to `false` to disable the command completely.
+- `PANEL_TUNNEL_REQUIRE_ADMIN` (default: `false`): Requires Discord administrator permission to run `!panel`. It has no effect when `PANEL_TUNNEL_ENABLED=false`, because the command is not loaded.
+- `PANEL_TUNNEL_TTL_MINUTES` (default: `240`): Sets the tunnel lifetime in minutes. The tunnel closes automatically when the time expires.
+
+The command posts a public `trycloudflare.com` URL in the command channel. Anyone with that URL can control the panel. The administrator requirement applies only to running the command, not to using the URL. Use this feature only for short-lived tests on a non-production bot.
+
 ## Configuration
 
 ### Environment Variables
@@ -175,6 +187,9 @@ The panel port and bind address are configured via `PANEL_PORT` and `PANEL_HOST`
 | `DISCORD_PREFIX` | Bot command prefix | `!` |
 | `PANEL_PORT` | Admin panel port | `6769` |
 | `PANEL_HOST` | Admin panel bind address | `0.0.0.0` (Docker) |
+| `PANEL_TUNNEL_ENABLED` | Load the `!panel` command; set to `false` to opt out | `true` |
+| `PANEL_TUNNEL_REQUIRE_ADMIN` | Require administrator permission for `!panel` | `false` |
+| `PANEL_TUNNEL_TTL_MINUTES` | Quick tunnel lifetime | `240` |
 
 ### Multiple Prefixes
 
