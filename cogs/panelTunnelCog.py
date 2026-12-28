@@ -25,6 +25,10 @@ class PanelTunnelCog(commands.Cog):
         if REQUIRE_ADMIN_FOR_TUNNEL:
             await commands.has_permissions(administrator=True).predicate(ctx)
 
+        if self.tunnel.running and self.tunnel.url is not None:
+            await ctx.send(f"Panel tunnel is already running at: {self.tunnel.url}\n")
+            return
+
         if TUNNEL_TTL_MINUTES <= 0:
             await ctx.send("PANEL_TUNNEL_TTL_MINUTES must be greater than zero.")
             return
@@ -39,10 +43,34 @@ class PanelTunnelCog(commands.Cog):
             f"Panel tunnel is available at: {url}\n"
         )
 
+    @commands.command()
+    async def panelstop(self, ctx):
+        if REQUIRE_ADMIN_FOR_TUNNEL:
+            await commands.has_permissions(administrator=True).predicate(ctx)
+
+        if not self.tunnel.running:
+            await ctx.send("Panel tunnel is not running.")
+            return
+
+        try:
+            await self.tunnel.stop()
+        except TunnelError as exc:
+            await ctx.send(f"Could not close the panel tunnel: {exc}")
+            return
+
+        await ctx.send("Panel tunnel closed.")
+
     @panel.error
     async def panel_error(self, ctx, error):
         if isinstance(error, commands.MissingPermissions):
             await ctx.send("Only server administrators can open the panel tunnel.")
+            return
+        raise error
+
+    @panelstop.error
+    async def panelstop_error(self, ctx, error):
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("Only server administrators can close the panel tunnel.")
             return
         raise error
 
