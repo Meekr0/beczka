@@ -35,7 +35,7 @@ Nothing less, nothing more. Simple as.
 
 ## Features
 
-- **100% self-hosted** - Nothing ever leaves your device
+- **100% self-hosted** - Runs locally on your machine [^1]
 - **Your own API key** - you have full control over what happens.
 - **Play any music available on YouTube** - no matter the length.
 - **Browser-based admin panel** - control playback and queue from your browser.
@@ -48,9 +48,11 @@ When you play music through Beczka, the following sequence of events happens:
    1. Audio from the provided YouTube URL is downloaded into 'audio.webm' file. You can find it in data/audio/ directory. 
    2. The bot then uses FFmpeg to turn audio from the file into Discord output.
 
-It really is that simple. Nothing ever leaves your device, everything happens locally.
+It really is that simple. Beczka runs locally and keeps its working files on your machine.[^1]
 
 Only a single file ever gets stored on your machine - download only happens when it is needed, never before. When you get to the next track, the file is overwritten. 
+
+[^1]: The optional [panel quick tunnel](#panel-tunnel-flags) exposes the admin's panel publicly through Cloudflare's network. Beczka does not add persistent storage for tunnel traffic; Cloudflare may process network metadata and logs under its own policies. If disabled, everything happens 100% locally, and nothing ever leaves your device.
 
 ## Available Commands
 
