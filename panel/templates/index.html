@@ -116,15 +116,15 @@
         #leave-button svg { display: block; }
 
         /* Now playing */
-        #current { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-        #current > * { margin: auto 0; flex-shrink: 0; }
-        #current::-webkit-scrollbar { width: 8px; }
-        #current::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-        .now-playing { display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
+        #current { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+        #current > * { margin: auto 0; }
+        .now-playing { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
         .now-playing-thumbnail {
             width: 100%;
             max-width: 480px;
             margin: 0 auto;
+            flex: 1;
+            min-height: 0;
             aspect-ratio: 16 / 9;
             object-fit: cover;
             border-radius: 4px;
@@ -132,6 +132,7 @@
         }
         .now-playing-info {
             display: flex;
+            flex-shrink: 0;
             gap: 0.75rem;
             align-items: center;
             width: 100%;
@@ -158,7 +159,7 @@
             padding: 0.25rem 0.5rem;
             flex-shrink: 0;
         }
-        .now-playing:hover .icon-button { display: inline; }
+        .now-playing .icon-button { display: inline; }
         .queue-item:hover .icon-button { display: inline; }
         .icon-button:hover { color: var(--red); }
 
