@@ -211,6 +211,48 @@ class MusicCog(commands.Cog):
         title = state.title_cache.get(url, url)
         await ctx.send(f"Moved '{title}' from position {from_index} to {to_index}.")
 
+    @commands.command()
+    async def help(self, ctx, page: int = 1):
+        """Show available commands. Usage: !help [page]"""
+        commands_list = [
+            ("!play <url>", "Play a track or playlist from YouTube"),
+            ("!join", "Join your voice channel"),
+            ("!leave", "Leave the voice channel"),
+            ("!queue", "Show current queue (max 5 tracks)"),
+            ("!skip", "Skip currently playing track"),
+            ("!clear", "Clear the entire queue"),
+            ("!shuffle", "Randomly shuffle the queue"),
+            ("!remove <index>", "Remove a track from queue by position"),
+            ("!move <from> <to>", "Move a track to a different position"),
+            ("!panel", "Open a temporary tunnel to the admin panel"),
+            ("!panelstop", "Close the admin panel tunnel"),
+            ("!help [page]", "Show this help message"),
+        ]
+
+        per_page = 6
+        total_pages = (len(commands_list) + per_page - 1) // per_page
+
+        if page < 1 or page > total_pages:
+            await ctx.send(f"Invalid page. Use !help 1-{total_pages}")
+            return
+
+        start = (page - 1) * per_page
+        end = start + per_page
+        page_commands = commands_list[start:end]
+
+        embed = discord.Embed(
+            title=f"Beczka Commands (Page {page}/{total_pages})",
+            color=discord.Color.blue()
+        )
+
+        for cmd, desc in page_commands:
+            embed.add_field(name=cmd, value=desc, inline=False)
+
+        if total_pages > 1:
+            embed.set_footer(text=f"Use !help {page + 1} for next page" if page < total_pages else "Use !help 1 for first page")
+
+        await ctx.send(embed=embed)
+
     async def generateQueue(self, limit=None):
         msg = ""
         for i, url in enumerate(state.queue[:limit] if limit else state.queue):
