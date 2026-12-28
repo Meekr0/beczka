@@ -21,14 +21,14 @@ class BaseService(ABC):
 
     @staticmethod
     @abstractmethod
-    async def get_title(url: str) -> str:
+    async def get_title(url: str) -> str | None:
         """Get the title of the media from the given URL.
         
         Args:
             url: The URL to get the title from.
             
         Returns:
-            str: The title of the media, or error message if failed.
+            str | None: The title of the media, or None if failed.
         """
         pass
 

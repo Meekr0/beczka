@@ -1,6 +1,8 @@
 """Admin panel for Beczka — FastAPI app served alongside the Discord bot."""
 
 import asyncio
+import random
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -13,10 +15,20 @@ app = FastAPI(title="Beczka Admin Panel", docs_url=None, redoc_url=None)
 
 INDEX_HTML_PATH = Path(__file__).parent / "templates" / "index.html"
 
+# Titles are fetched in the background: the panel responds immediately
+# with the cached title or the URL, and missing titles fill in via cache.
+# A failed URL is retried at most once per _TITLE_RETRY_COOLDOWN seconds.
+_TITLE_RETRY_COOLDOWN = 60.0
+_TITLE_LOADING = "Loading title..."
+_TITLE_UNAVAILABLE = "Title unavailable"
+_pending_title_fetches: set[str] = set()
+_title_retry_after: dict[str, float] = {}
+_background_tasks: set[asyncio.Task] = set()
+
 
 async def _resolve_title(url: str) -> dict | None:
     """Resolve a single URL to {url, title, thumbnail}. Returns None for playlists.
-    Uses state.title_cache to avoid re-fetching."""
+    Responds from cache; missing titles are fetched in the background."""
     detected = detect_service(url)
     service = get_service_instance(detected) if detected else None
     thumbnail = service.get_thumbnail_url(url) if service else None
@@ -30,9 +42,36 @@ async def _resolve_title(url: str) -> dict | None:
     if await service.is_playlist(url):
         return None
 
-    title = await service.get_title(url)
-    state.title_cache[url] = title
+    _schedule_title_fetch(service, url)
+    if url in _pending_title_fetches:
+        title = _TITLE_LOADING
+    else:
+        # Not pending means the fetch failed and the URL is cooling down.
+        title = _TITLE_UNAVAILABLE
     return {"url": url, "title": title, "thumbnail": thumbnail}
+
+
+def _schedule_title_fetch(service, url: str) -> None:
+    """Start a background title fetch unless one is running or cooling down."""
+    if url in _pending_title_fetches or time.monotonic() < _title_retry_after.get(url, 0):
+        return
+    _pending_title_fetches.add(url)
+    task = asyncio.create_task(_fetch_and_cache_title(service, url))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+async def _fetch_and_cache_title(service, url: str) -> None:
+    """Fetch the title and cache it on success. Failures cool down before retry."""
+    try:
+        title = await service.get_title(url)
+        if title is not None:
+            state.title_cache[url] = title
+            _title_retry_after.pop(url, None)
+        else:
+            _title_retry_after[url] = time.monotonic() + _TITLE_RETRY_COOLDOWN
+    finally:
+        _pending_title_fetches.discard(url)
 
 
 @app.get("/")
@@ -117,8 +156,7 @@ async def add_to_queue(payload: dict):
         added = len(valid_urls)
     else:
         state.queue.append(url)
-        title = await service.get_title(url)
-        state.title_cache[url] = title
+        _schedule_title_fetch(service, url)
         added = 1
 
     # If bot is on a voice channel but not playing, start playback
@@ -137,6 +175,34 @@ async def remove_from_queue(index: int, url: str = ""):
         raise HTTPException(status_code=409, detail="Queue changed, refresh")
     removed = state.queue.pop(index)
     return {"removed": removed}
+
+@app.put("/api/queue/move")
+async def move_in_queue(payload: dict):
+    from_index = payload.get("from_index")
+    to_index = payload.get("to_index")
+    url = payload.get("url", "")
+
+    if from_index is None or to_index is None:
+        raise HTTPException(status_code=400, detail="from_index and to_index are required")
+    if not isinstance(from_index, int) or not isinstance(to_index, int):
+        raise HTTPException(status_code=400, detail="Indices must be integers")
+    if from_index < 0 or from_index >= len(state.queue):
+        raise HTTPException(status_code=404, detail="Invalid from_index")
+    if to_index < 0 or to_index >= len(state.queue):
+        raise HTTPException(status_code=404, detail="Invalid to_index")
+    if from_index == to_index:
+        return {"ok": True}
+    if url and state.queue[from_index] != url:
+        raise HTTPException(status_code=409, detail="Queue changed, refresh")
+
+    item = state.queue.pop(from_index)
+    state.queue.insert(to_index, item)
+    return {"ok": True}
+
+@app.post("/api/queue/shuffle")
+async def shuffle_queue():
+    random.shuffle(state.queue)
+    return {"ok": True}
 
 
 async def _noop():

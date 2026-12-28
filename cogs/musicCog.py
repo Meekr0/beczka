@@ -18,13 +18,14 @@ async def playNext(ctx, vc):
         service = get_service_instance(detect_service(state.current_url))
 
         title = await service.get_title(state.current_url)
-        state.title_cache[state.current_url] = title
+        if title is not None:
+            state.title_cache[state.current_url] = title
         isAudioDownloaded = await service.download_audio(state.current_url, AUDIO_FILE_PATH)
         if state.voice_client is not vc or not vc.is_connected():
             return
 
         if isAudioDownloaded:
-            await ctx.send(f'Now playing: {title}')
+            await ctx.send(f'Now playing: {title or state.current_url}')
             if state.voice_client is not vc or not vc.is_connected():
                 return
             state.voice_client = vc
@@ -115,10 +116,11 @@ class MusicCog(commands.Cog):
             # Single video
             state.queue.append(url)
             title = await service.get_title(url)
-            state.title_cache[url] = title
+            if title is not None:
+                state.title_cache[url] = title
 
             if vc.is_playing():
-                await ctx.send(f'{title} added to queue')
+                await ctx.send(f'{title or url} added to queue')
             else:
                 await playNext(ctx, vc)
 
@@ -190,6 +192,25 @@ class MusicCog(commands.Cog):
         title = state.title_cache.get(url, url)
         await ctx.send(f"Removed: {title}")
 
+    @commands.command()
+    async def move(self, ctx, from_index: int, to_index: int):
+        if not state.queue:
+            await ctx.send("Queue is empty.")
+            return
+        if from_index < 1 or from_index > len(state.queue):
+            await ctx.send(f"Invalid from_index. Queue has {len(state.queue)} tracks.")
+            return
+        if to_index < 1 or to_index > len(state.queue):
+            await ctx.send(f"Invalid to_index. Queue has {len(state.queue)} tracks.")
+            return
+        if from_index == to_index:
+            await ctx.send("Source and destination are the same.")
+            return
+        url = state.queue.pop(from_index - 1)
+        state.queue.insert(to_index - 1, url)
+        title = state.title_cache.get(url, url)
+        await ctx.send(f"Moved '{title}' from position {from_index} to {to_index}.")
+
     async def generateQueue(self, limit=None):
         msg = ""
         for i, url in enumerate(state.queue[:limit] if limit else state.queue):
@@ -201,7 +222,10 @@ class MusicCog(commands.Cog):
                 title = state.title_cache[url]
             else:
                 title = await service.get_title(url)
-                state.title_cache[url] = title
+                if title is not None:
+                    state.title_cache[url] = title
+                else:
+                    title = url
             msg += f"{i + 1}. {title}\n"
         if limit and len(state.queue) > limit:
             msg += f"...and {len(state.queue) - limit} more tracks in queue."
