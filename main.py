@@ -26,7 +26,7 @@ def custom_prefixes(bot_name, msg):
     return commands.when_mentioned_or(*prefixes)(bot_name, msg)
 
 
-bot = commands.Bot(command_prefix=custom_prefixes, intents=intents)
+bot = commands.Bot(command_prefix=custom_prefixes, intents=intents, help_command=None)
 
 # Load cogs when the bot is ready
 @bot.event
