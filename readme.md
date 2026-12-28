@@ -59,13 +59,17 @@ Only a single file ever gets stored on your machine - download only happens when
 | Command | Description | 
 |---------|-------------|
 | `!play <url>` | Play a track or playlist from YouTube | 
+| `!join` | Join your voice channel |
 | `!queue` | Show current queue (max 5 tracks) | 
 | `!skip` | Skip currently playing track | 
 | `!clear` | Clear the entire queue | 
 | `!shuffle` | Randomly shuffle the queue | 
+| `!remove <index>` | Remove a track from queue by position |
+| `!move <from> <to>` | Move a track to a different position in queue |
 | `!leave` | Bot leaves the voice channel | 
 | `!panel` | Create a temporary quick tunnel to the admin panel (enabled by default; opt out with `PANEL_TUNNEL_ENABLED=false`) |
 | `!panelstop` | Close the temporary quick tunnel to the admin panel |
+| `!help [page]` | Show available commands (paginated) |
 
 ## Quick Start
 
@@ -101,11 +105,11 @@ Or just [Docker](https://www.docker.com/) with Docker Compose - no local Python 
   ```
 
 3. **Configure the bot:**
-   - Copy the template: `cp .env.example .env`
+   - Copy the template: `cp .env.example .env` or manually (ctrl+c, ctrl+v)
    - Open `.env` with a text editor of your choice
-   - Edit the following two variables:
+   - Edit the following variable:
    - `DISCORD_TOKEN`: Your bot token, generated from [Discord Developer Portal](https://discord.com/developers/applications)
-   - `DISCORD_PREFIX`: Command prefix (default is `!`, i.e. `!play`)
+   - Edit any other variables you might want to change
 
 4. **Run the bot:**
    ```bash
@@ -133,7 +137,7 @@ Alternatively, run Beczka with Docker - no local Python or FFmpeg required:
 
 ### Basic Commands
 
-1. **Join voice channel** - simply use `!play` command while in a voice channel
+1. **Join voice channel** - use `!join` while in a voice channel, or simply use `!play`
 2. **Play music:**
    ```
    !play <Youtube-Video-URL>
@@ -141,16 +145,31 @@ Alternatively, run Beczka with Docker - no local Python or FFmpeg required:
 
 3. **Manage queue:**
    ```
-   !queue       # Show queue
-   !skip        # Skip track
-   !clear       # Clear queue
-   !shuffle     # Shuffle queue
+   !queue           # Show queue
+   !skip            # Skip track
+   !clear           # Clear queue
+   !shuffle         # Shuffle queue
+   !remove <index>  # Remove track at position
+   !move <from> <to> # Move track to new position
    ```
 
 4. **End session:**
    ```
    !leave       # Bot leaves voice channel
    ```
+
+5. **Get help:**
+   ```
+   !help        # Show commands (page 1)
+   !help 2      # Show commands (page 2)
+   ```
+
+6. **Admin panel tunnel** (access panel from outside your network):
+   ```
+   !panel       # Open tunnel, get public URL
+   !panelstop   # Close tunnel
+   ```
+   Requires `cloudflared` on PATH. Tunnel auto-closes after `PANEL_TUNNEL_TTL_MINUTES` (default: 240 min). See [Panel Tunnel Flags](#panel-tunnel-flags) for configuration.
 
 ### Playlists
 
